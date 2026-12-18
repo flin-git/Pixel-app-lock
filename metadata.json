@@ -1,0 +1,6 @@
+{
+  "name": "Pixel App Lock",
+  "description": "Material 3 Expressive security vault and anti-tamper app lock built exclusively for Google Pixel devices.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

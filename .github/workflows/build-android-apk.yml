@@ -1,0 +1,59 @@
+name: Build Pixel App Lock APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies and build web bundle
+        run: |
+          npm install
+          npm run build
+
+      - name: Add Capacitor Android project
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npx cap add android
+          npx cap sync android
+
+      - name: Copy Pixel App Lock native security files
+        run: |
+          mkdir -p android/app/src/main/java/com/pixel/applock/admin
+          mkdir -p android/app/src/main/res/xml
+          cp android-apk/PixelDeviceAdminReceiver.java android/app/src/main/java/com/pixel/applock/admin/
+          cp android-apk/PixelAppLockService.java android/app/src/main/java/com/pixel/applock/admin/
+          cp android-apk/device_admin_policies.xml android/app/src/main/res/xml/
+          cp android-apk/accessibility_service_config.xml android/app/src/main/res/xml/
+          cp android-apk/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelAppLock-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

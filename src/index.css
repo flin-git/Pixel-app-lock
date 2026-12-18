@@ -1,0 +1,102 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --pixel-font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --pixel-font-body: 'DM Sans', system-ui, sans-serif;
+    --pixel-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --pixel-bg: #f6f8f5;
+    --pixel-surface: #ffffff;
+    --pixel-surface-alt: #edf1ec;
+    --pixel-border: rgba(24, 28, 25, 0.08);
+    --pixel-text: #191c1a;
+    --pixel-text-muted: #525954;
+    --pixel-accent: #2e6a50;
+  }
+
+  .dark {
+    --pixel-bg: #0f1210;
+    --pixel-surface: #171b18;
+    --pixel-surface-alt: #202622;
+    --pixel-border: rgba(235, 240, 236, 0.09);
+    --pixel-text: #e6ebe7;
+    --pixel-text-muted: #9aa39d;
+    --pixel-accent: #8ad4b0;
+  }
+
+  html,
+  body {
+    font-family: var(--pixel-font-body);
+    background-color: var(--pixel-bg);
+    color: var(--pixel-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--pixel-font-display);
+  }
+}
+
+.font-display {
+  font-family: var(--pixel-font-display);
+}
+
+.font-mono-data {
+  font-family: var(--pixel-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pixel-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.animate-shake {
+  animation: pixel-shake 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes pixel-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: pixel-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes biometric-pulse {
+  0% { transform: scale(0.95); opacity: 0.65; }
+  50% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.65; }
+}
+
+.animate-biometric {
+  animation: biometric-pulse 1400ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shake,
+  .animate-fade-in,
+  .animate-biometric {
+    animation: none;
+  }
+}

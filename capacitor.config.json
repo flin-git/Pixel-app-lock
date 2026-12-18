@@ -1,0 +1,14 @@
+{
+  "appId": "com.pixel.applock",
+  "appName": "Pixel App Lock",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0E1210",
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
