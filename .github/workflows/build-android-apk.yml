@@ -11,34 +11,43 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        id: setup-java
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure preinstalled Android SDK
+        run: |
+          SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_PATH" >> "$GITHUB_ENV"
+          echo "$SDK_PATH/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_PATH/platform-tools" >> "$GITHUB_PATH"
+          if [ -x "$SDK_PATH/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_PATH/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
 
       - name: Install dependencies and build web bundle
         run: |
-          npm install
+          npm install --legacy-peer-deps
           npm run build
 
       - name: Add Capacitor Android project
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save --legacy-peer-deps @capacitor/core@8.7.1 @capacitor/cli@8.7.1 @capacitor/android@8.7.1
           npx cap add android
           npx cap sync android
 
-      - name: Copy Pixel App Lock native security files
+      - name: Add Pixel App Lock native security components
         run: |
           mkdir -p android/app/src/main/java/com/pixel/applock/admin
           mkdir -p android/app/src/main/res/xml
@@ -46,14 +55,90 @@ jobs:
           cp android-apk/PixelAppLockService.java android/app/src/main/java/com/pixel/applock/admin/
           cp android-apk/device_admin_policies.xml android/app/src/main/res/xml/
           cp android-apk/accessibility_service_config.xml android/app/src/main/res/xml/
-          cp android-apk/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          ANDROID_NS = 'http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android', ANDROID_NS)
+
+          def attr(name):
+              return f'{{{ANDROID_NS}}}{name}'
+
+          manifest_path = Path('android/app/src/main/AndroidManifest.xml')
+          tree = ET.parse(manifest_path)
+          root = tree.getroot()
+
+          # Ensure required permissions exist without removing Capacitor defaults
+          existing_perms = {
+              el.attrib.get(attr('name'))
+              for el in root.findall('uses-permission')
+          }
+          needed_perms = [
+              'android.permission.INTERNET',
+              'android.permission.USE_BIOMETRIC',
+              'android.permission.CAMERA',
+              'android.permission.FOREGROUND_SERVICE',
+              'android.permission.RECEIVE_BOOT_COMPLETED',
+              'android.permission.SYSTEM_ALERT_WINDOW',
+              'android.permission.PACKAGE_USAGE_STATS',
+          ]
+          for perm in needed_perms:
+              if perm not in existing_perms:
+                  ET.SubElement(root, 'uses-permission', {attr('name'): perm})
+
+          app = root.find('application')
+          app.set(attr('allowBackup'), 'false')
+          app.set(attr('label'), 'Pixel App Lock')
+
+          # Add Device Admin Receiver if missing
+          receiver_name = '.admin.PixelDeviceAdminReceiver'
+          if not any(el.attrib.get(attr('name')) == receiver_name for el in app.findall('receiver')):
+              rec = ET.SubElement(app, 'receiver', {
+                  attr('name'): receiver_name,
+                  attr('exported'): 'true',
+                  attr('label'): 'Pixel App Lock Device Admin',
+                  attr('permission'): 'android.permission.BIND_DEVICE_ADMIN',
+              })
+              ET.SubElement(rec, 'meta-data', {
+                  attr('name'): 'android.app.device_admin',
+                  attr('resource'): '@xml/device_admin_policies',
+              })
+              filt = ET.SubElement(rec, 'intent-filter')
+              ET.SubElement(filt, 'action', {
+                  attr('name'): 'android.app.action.DEVICE_ADMIN_ENABLED',
+              })
+
+          # Add Accessibility Guard Service if missing
+          service_name = '.admin.PixelAppLockService'
+          if not any(el.attrib.get(attr('name')) == service_name for el in app.findall('service')):
+              svc = ET.SubElement(app, 'service', {
+                  attr('name'): service_name,
+                  attr('exported'): 'false',
+                  attr('label'): 'Pixel App Lock Guard',
+                  attr('permission'): 'android.permission.BIND_ACCESSIBILITY_SERVICE',
+              })
+              filt = ET.SubElement(svc, 'intent-filter')
+              ET.SubElement(filt, 'action', {
+                  attr('name'): 'android.accessibilityservice.AccessibilityService',
+              })
+              ET.SubElement(svc, 'meta-data', {
+                  attr('name'): 'android.accessibilityservice',
+                  attr('resource'): '@xml/accessibility_service_config',
+              })
+
+          tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
+          PY
 
       - name: Build Debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: PixelAppLock-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
